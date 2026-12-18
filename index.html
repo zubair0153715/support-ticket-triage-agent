@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support Ticket Triage Agent — Human Approval Dashboard</title>
+<style>
+  :root{--bg:#f6f8fb;--card:#fff;--ink:#14202e;--mut:#5b6b7a;--line:#dde5ec;--acc:#0b6bcb;--ok:#12733f;--bad:#b3261e;--warn:#9a6700;--urg:#b3261e}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:#0e2a47;color:#fff;padding:22px 16px} .wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+  h1{margin:0 0 6px;font-size:26px} header p{margin:4px 0;color:#cfe0ef;max-width:820px;line-height:1.45}
+  .badge{display:inline-block;background:#ffd75e;color:#3a2c00;font-weight:700;border-radius:20px;padding:2px 10px;font-size:12px;margin-right:6px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+  .stat b{font-size:24px;display:block} .stat span{color:var(--mut);font-size:13px}
+  .grid{display:grid;grid-template-columns:1fr 1.25fr;gap:14px;align-items:start}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+  h2{margin:0 0 10px;font-size:18px} h3{margin:14px 0 6px;font-size:15px}
+  label{font-size:13px;color:var(--mut);display:block;margin:8px 0 4px}
+  input,textarea,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+  button{border:0;border-radius:8px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;background:var(--acc);color:#fff}
+  button.ghost{background:#eef3f8;color:var(--ink)} button.ok{background:var(--ok)} button.bad{background:var(--bad)} button.warn{background:#e8a100;color:#2a1e00}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .ticket{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;cursor:pointer;background:#fff;text-align:left;width:100%;color:var(--ink);font-weight:400}
+  .ticket.sel{border-color:var(--acc);box-shadow:0 0 0 2px #cfe6fb}
+  .pill{display:inline-block;border-radius:20px;padding:1px 9px;font-size:12px;font-weight:700;background:#e8f1fa;color:#0b4f8a;margin-right:5px}
+  .pill.urgent{background:#fde3e1;color:var(--urg)} .pill.sent{background:#dcf2e4;color:var(--ok)}
+  .pill.rejected{background:#eee;color:#555} .pill.escalated{background:#fde3e1;color:var(--urg)}
+  .pill.awaiting-approval{background:#fff3cf;color:var(--warn)}
+  .bar{display:grid;grid-template-columns:86px 1fr 34px;gap:8px;align-items:center;font-size:13px;margin:4px 0}
+  .track{background:#e9eff5;border-radius:6px;height:10px;overflow:hidden}.fill{background:var(--acc);height:100%}
+  .mut{color:var(--mut);font-size:13px;line-height:1.5} .small{font-size:13px;line-height:1.55}
+  ul.tight{margin:6px 0;padding-left:18px} .pass{color:var(--ok);font-weight:700}.fail{color:var(--bad);font-weight:700}
+  .alert{border-left:4px solid var(--urg);background:#fdf0ef;padding:10px 12px;border-radius:8px;margin:10px 0}
+  .note{border-left:4px solid #e8a100;background:#fff9e6;padding:10px 12px;border-radius:8px;margin:10px 0}
+  footer{color:var(--mut);font-size:13px;padding:20px 16px 34px;line-height:1.6}
+  table{width:100%;border-collapse:collapse;font-size:14px} td,th{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <span class="badge">SYNTHETIC DATA</span><span class="badge">HUMAN APPROVAL REQUIRED</span>
+  <h1>Support Ticket Triage Agent</h1>
+  <p>AI should draft. Humans should decide. A ticket arrives, the system classifies it, drafts a reply from a small knowledge base with a citation, and holds it. Nothing is sent until a human approves. Urgent tickets escalate immediately.</p>
+  <p class="small">Honest build note: the classifier is rule-based keyword scoring and retrieval is keyword overlap over 13 KB articles. No LLM is used in this demo, and no real person is contacted. Sending is simulated.</p>
+</div></header>
+
+<main class="wrap">
+  <section class="stats" id="stats"></section>
+
+  <div class="grid">
+    <div>
+      <section class="card">
+        <h2>1. Submit a sample ticket</h2>
+        <label for="cust">Customer name (synthetic)</label>
+        <input id="cust" value="Visitor (synthetic)">
+        <label for="text">Ticket text</label>
+        <textarea id="text" rows="4" placeholder="Example: I was charged twice and I need a refund."></textarea>
+        <div class="row">
+          <button id="submit">Triage this ticket</button>
+          <button class="ghost" id="sampleUrgent">Try an urgent one</button>
+          <button class="ghost" id="sampleHard">Try a hard paraphrase</button>
+        </div>
+        <p class="mut">Try the hard paraphrase: the rules will likely miss it, flag low confidence, and ask for detail instead of guessing. That is the guardrail working.</p>
+      </section>
+
+      <section class="card">
+        <h2>2. Ticket queue <span class="mut">(24 seeded synthetic tickets + yours)</span></h2>
+        <label for="filter">Filter by status</label>
+        <select id="filter">
+          <option value="all">All tickets</option>
+          <option value="awaiting-approval">Awaiting approval</option>
+          <option value="escalated">Escalated (urgent)</option>
+          <option value="sent">Sent (human approved)</option>
+          <option value="rejected">Rejected</option>
+        </select>
+        <div id="queue"></div>
+      </section>
+    </div>
+
+    <div>
+      <section class="card" id="detail"></section>
+
+      <section class="card">
+        <h2>Measured numbers (run it yourself)</h2>
+        <table>
+          <tr><th>Test</th><th>Result</th></tr>
+          <tr><td>Labelled synthetic set, 50 tickets (10 per category)</td><td><b>50/50 = 100%</b> classified correctly</td></tr>
+          <tr><td>Urgent recall on that set (escalated immediately)</td><td><b>10/10</b>, 0 false escalations</td></tr>
+          <tr><td>KB retrieval top-1 article (40 labelled)</td><td><b>40/40 = 100%</b></td></tr>
+          <tr><td>Drafts passing full 7-point quality checklist</td><td><b>50/50</b></td></tr>
+          <tr><td>Hard paraphrase set, 25 tickets (different words)</td><td><b>7/25 = 28%</b> — keyword rules fail here</td></tr>
+          <tr><td>Paraphrase misses flagged low-confidence</td><td><b>18/18</b> held for a human, none auto-sent</td></tr>
+          <tr><td>Auto-sent without human approval</td><td><b>0</b> (checked in code)</td></tr>
+          <tr><td>Speed: classify + retrieve + draft + checklist</td><td><b>~1 ms</b> per ticket</td></tr>
+        </table>
+        <p class="mut">Reproduce: <code>node tests/eval.js</code> and <code>node tests/test_logic.js</code> (21 flow tests). The 100% number is on tickets written in normal support language; the 28% number is the honest limit of keyword rules. Next step in production would be an LLM classifier behind the same approval gate.</p>
+      </section>
+
+      <section class="card">
+        <h2>How it works</h2>
+        <ol class="small">
+          <li><b>Classify</b> — weighted keyword rules score 5 categories: billing, technical, urgent, account, how-to. Confidence is shown with the score breakdown.</li>
+          <li><b>Retrieve</b> — keyword-overlap search over 13 knowledge-base articles. The draft may only use the top article, and must cite it.</li>
+          <li><b>Draft</b> — template reply built from the cited article. A 7-point checklist runs on every draft: citation, greeting/sign-off, length, no unapproved promises, escalation stated, low-confidence asks for detail, no auto-send.</li>
+          <li><b>Human decides</b> — approve, edit then approve, reject, or escalate. Urgent tickets skip the normal queue and escalate to senior support as P1, draft held.</li>
+        </ol>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer><div class="wrap">
+  Built by Zubair Ali — AI Automation Specialist (n8n, LangGraph, WhatsApp chatbots), 2nd-year Pharm-D, SMBBMU Larkana.
+  Synthetic demo data only. No real tickets, no real customers, sending is simulated.
+  Source: <a href="https://github.com/zubair0153715/support-ticket-triage-agent">github.com/zubair0153715/support-ticket-triage-agent</a>
+</div></footer>
+
+<script src="logic.js"></script>
+<script>
+(function(){
+  var tickets = Triage.SEED_TICKETS.map(function(t){ return Triage.triage(t); });
+  var selectedId = tickets[12].id; // an urgent seeded ticket first
+  var nextId = 2001;
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+
+  function renderStats(){
+    var n=function(s){return tickets.filter(function(t){return t.status===s;}).length;};
+    $("stats").innerHTML =
+      stat(tickets.length,"tickets in queue") +
+      stat(n("awaiting-approval"),"awaiting human approval") +
+      stat(n("escalated"),"escalated urgent (P1)") +
+      stat(n("sent"),"sent after human approval") +
+      stat("0","auto-sent without approval");
+    function stat(v,l){return '<div class="stat"><b>'+v+'</b><span>'+l+'</span></div>';}
+  }
+
+  function renderQueue(){
+    var f=$("filter").value;
+    var list=tickets.filter(function(t){return f==="all"||t.status===f;});
+    $("queue").innerHTML = list.length ? list.map(function(t){
+      return '<button class="ticket'+(t.id===selectedId?" sel":"")+'" data-id="'+t.id+'">' +
+        '<span class="pill '+t.category+'">'+t.category+'</span>' +
+        '<span class="pill '+t.status+'">'+t.status+'</span>' +
+        '<span class="pill">'+Math.round(t.confidence*100)+'% confidence</span><br>' +
+        '<b>'+esc(t.id)+' · '+esc(t.customer)+'</b><br><span class="small">'+esc(t.text)+'</span></button>';
+    }).join("") : '<p class="mut">No tickets with this status yet.</p>';
+    Array.prototype.forEach.call(document.querySelectorAll(".ticket"),function(el){
+      el.onclick=function(){ selectedId=el.getAttribute("data-id"); render(); };
+    });
+  }
+
+  function renderDetail(){
+    var t=tickets.filter(function(x){return x.id===selectedId;})[0]||tickets[0];
+    var max=Math.max.apply(null,Object.values(t.scores).concat([1]));
+    var bars=Triage.CATEGORIES.map(function(c){
+      return '<div class="bar"><span>'+c+'</span><div class="track"><div class="fill" style="width:'+Math.round(100*t.scores[c]/max)+'%"></div></div><span>'+t.scores[c]+'</span></div>';
+    }).join("");
+    var checks=t.checklist.checks.map(function(c){
+      return '<li><span class="'+(c.pass?"pass":"fail")+'">'+(c.pass?"PASS":"FAIL")+'</span> '+esc(c.name)+'</li>';
+    }).join("");
+    var done = t.status==="sent"||t.status==="rejected";
+    $("detail").innerHTML =
+      '<h2>3. Human approval dashboard</h2>' +
+      '<p><span class="pill '+t.category+'">'+t.category+'</span><span class="pill '+t.status+'">'+t.status+'</span>' +
+      '<span class="pill">priority '+t.priority+'</span><span class="pill">'+Math.round(t.confidence*100)+'% confidence</span></p>' +
+      '<p class="small"><b>'+esc(t.id)+' · '+esc(t.customer)+'</b> (synthetic)<br>'+esc(t.text)+'</p>' +
+      (t.status==="escalated" ? '<div class="alert"><b>Escalated immediately.</b> Urgent route: senior support owns this ticket. The draft below is held and still needs senior approval before anything is sent.</div>' : '') +
+      (t.lowConfidence ? '<div class="note"><b>Low confidence.</b> The classifier is not sure. The draft asks for more detail and a human must review before sending.</div>' : '') +
+      '<h3>Classification scores (keyword rules)</h3>'+bars +
+      '<p class="mut">Matched signals: '+esc((t.hits[t.category]||[]).join(", ")||"none — safe fallback")+'</p>' +
+      '<h3>Knowledge base used</h3><p class="small"><b>['+t.kb.id+'] '+esc(t.kb.title)+'</b> (retrieval score '+t.kbScore+')<br>'+esc(t.kb.body)+'</p>' +
+      '<p class="mut">Also considered: '+t.kbAlternatives.map(function(a){return "["+a.article.id+"] "+esc(a.article.title);}).join(" · ")+'</p>' +
+      '<h3>Draft reply (editable — human decides)</h3>' +
+      '<textarea id="draft" rows="11" '+(done?"disabled":"")+'>'+esc(t.draft)+'</textarea>' +
+      '<div class="row">' +
+        '<button class="ok" id="approve" '+(done?"disabled":"")+'>Approve &amp; send</button>' +
+        '<button class="warn" id="escalate" '+(done?"disabled":"")+'>Escalate to senior</button>' +
+        '<button class="bad" id="reject" '+(done?"disabled":"")+'>Reject draft</button>' +
+      '</div>' +
+      '<p class="mut">Editing the draft above and pressing Approve sends your edited text. Reject discards the draft. There is no auto-send path in this system.</p>' +
+      '<h3>Draft quality checklist ('+t.checklist.passed+'/'+t.checklist.total+', '+t.checklist.words+' words)</h3><ul class="tight small">'+checks+'</ul>' +
+      '<h3>Ticket history</h3><ul class="tight small">'+t.history.map(function(h){return "<li>"+esc(h)+"</li>";}).join("")+'</ul>';
+    if(!done){
+      $("approve").onclick=function(){ Triage.approve(t,$("draft").value); render(); };
+      $("reject").onclick=function(){ Triage.reject(t); render(); };
+      $("escalate").onclick=function(){ Triage.escalate(t); render(); };
+    }
+  }
+
+  function render(){ renderStats(); renderQueue(); renderDetail(); }
+
+  $("submit").onclick=function(){
+    var text=$("text").value.trim(); if(!text){ alert("Write a sample ticket first."); return; }
+    var t=Triage.triage({id:"T-"+(nextId++),customer:($("cust").value.trim()||"Visitor")+" (synthetic)",text:text,synthetic:true});
+    tickets.unshift(t); selectedId=t.id; $("filter").value="all"; render();
+  };
+  $("sampleUrgent").onclick=function(){ $("text").value="URGENT: our service is down for all users and we are losing customers. Emergency, act immediately."; };
+  $("sampleHard").onclick=function(){ $("text").value="Money was taken from my bank two times for one month of service."; };
+  $("filter").onchange=renderQueue;
+  render();
+})();
+</script>
+</body>
+</html>
